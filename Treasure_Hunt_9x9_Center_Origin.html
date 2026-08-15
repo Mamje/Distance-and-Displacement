@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Treasure Hunt — Distance & Displacement</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#173b2f,#79552a);color:#fff;min-height:100vh}
+.wrap{max-width:1100px;margin:auto;padding:22px}.card{background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.2);border-radius:22px;padding:22px;box-shadow:0 15px 35px rgba(0,0,0,.25)}
+h1{margin:0 0 6px;font-size:35px}.sub{opacity:.86;margin-bottom:16px}.hidden{display:none}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.stat{background:#fff;color:#173b2f;padding:9px 14px;border-radius:11px;font-weight:bold}
+.layout{display:grid;grid-template-columns:1.1fr .9fr;gap:20px}
+.mapbox{background:#dcebc8;border:5px solid #fff;border-radius:18px;padding:12px;color:#173b2f}
+.grid{width:min(100%,630px);margin:auto;aspect-ratio:1/1;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);gap:2px;background:#78945a}
+.cell{position:relative;background:#d1e4b8;display:flex;align-items:center;justify-content:center;font-size:27px}
+.cell.origin{background:#b7d39a}.cell.obstacle{background:#9ab477}
+.axisH,.axisV{position:absolute;background:rgba(30,70,45,.35);z-index:1}
+.axisH{left:0;right:0;height:2px;top:50%}.axisV{top:0;bottom:0;width:2px;left:50%}
+.cell.origin:after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#173b2f;z-index:3}
+.player{position:absolute;font-size:26px;z-index:5;transition:transform .25s}
+.treasure{font-size:25px}
+.controls{display:grid;grid-template-columns:55px 55px 55px;justify-content:center;gap:6px;margin-top:12px}
+.controls button{height:45px;padding:0;font-size:21px}
+.up{grid-column:2}.left{grid-column:1}.down{grid-column:2}.right{grid-column:3}
+button{border:0;border-radius:11px;padding:12px 15px;font-size:16px;font-weight:bold;cursor:pointer}.start,.next{background:#f4d35e;color:#173b2f}.choice{background:#fff;color:#173b2f;text-align:left;width:100%}.choice:hover{transform:translateY(-1px)}
+.mission{font-size:20px;font-weight:bold;line-height:1.45}.instruction,.feedback{background:rgba(0,0,0,.19);padding:12px;border-radius:11px;margin:12px 0;line-height:1.45}.choices{display:grid;grid-template-columns:1fr 1fr;gap:9px}.small{font-size:13px;opacity:.8}
+@media(max-width:780px){.layout{grid-template-columns:1fr}.choices{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+
+<section id="intro">
+<h1>🗺️ Treasure Hunt</h1>
+<div class="sub">Distance & Displacement Adventure</div>
+<p>Explore a <b>9 × 9 grid</b> with the <b>origin at the center</b>. There are no coordinate labels—the student must understand direction and count squares.</p>
+<p>🧭 Move the explorer according to the route. Then solve the Physics challenge about <b>distance</b> and <b>displacement</b>.</p>
+<p class="small">The center dot is the starting point (origin). One square represents one unit of movement.</p>
+<button class="start" onclick="startGame()">Start Expedition 🧭</button>
+</section>
+
+<section id="game" class="hidden">
+<h1>🏴‍☠️ Treasure Hunt</h1>
+<div class="stats">
+<div class="stat">⭐ Score: <span id="score">0</span></div>
+<div class="stat">🗺️ Mission: <span id="missionNo">1</span>/5</div>
+<div class="stat">💎 Treasures: <span id="treasures">0</span>/5</div>
+<div class="stat">❤️ Lives: <span id="lives">3</span></div>
+</div>
+
+<div class="layout">
+<div class="mapbox">
+<div id="grid" class="grid"></div>
+<div class="controls">
+<button class="up" onclick="move(0,-1)">⬆️</button>
+<button class="left" onclick="move(-1,0)">⬅️</button>
+<button class="down" onclick="move(0,1)">⬇️</button>
+<button class="right" onclick="move(1,0)">➡️</button>
+</div>
+<p class="small">Keyboard: ↑ ↓ ← → &nbsp; | &nbsp; Center dot = origin</p>
+</div>
+
+<div>
+<div class="mission" id="mission"></div>
+<div class="instruction" id="instruction"></div>
+<div class="feedback" id="feedback">Follow the route to find the treasure.</div>
+<div id="questionArea" class="hidden">
+<div class="mission" id="question"></div>
+<div class="choices" id="choices"></div>
+</div>
+<button class="next hidden" id="next" onclick="nextMission()">Next Mission →</button>
+</div>
+</div>
+</section>
+
+<section id="end" class="hidden">
+<h1>🏆 Treasure Master!</h1>
+<p id="final"></p>
+<button class="start" onclick="location.reload()">Play Again</button>
+</section>
+
+</div></div>
+
+<script>
+const missions=[
+ {name:"Mission 1 — The First Treasure",moves:["R","R","U"],q:"Starting at the origin, you move 2 squares east and 1 square north. What are the distance and displacement magnitude?",c:["3 units distance; √5 ≈ 2.24 units displacement","3 units distance; 3 units displacement","2 units distance; √5 ≈ 2.24 units displacement","4 units distance; 1 unit displacement"],a:0,e:"Distance = 2 + 1 = 3 units. Displacement magnitude = √(2² + 1²) = √5 ≈ 2.24 units, toward the northeast."},
+ {name:"Mission 2 — The Detour",moves:["R","R","R","U","L"],q:"You move 3 squares east, 1 square north, then 1 square west. What is the total distance and displacement?",c:["5 units distance; 2 units east","5 units distance; √5 ≈ 2.24 units northeast","4 units distance; 2 units east","5 units distance; 1 unit north"],a:1,e:"Distance = 3 + 1 + 1 = 5 units. Net movement = 2 east and 1 north, so displacement magnitude = √5 ≈ 2.24 units northeast."},
+ {name:"Mission 3 — Around the Treasure",moves:["U","U","R","R","D"],q:"You move 2 squares north, 2 east, then 1 south. What is your displacement?",c:["5 units","√13 ≈ 3.61 units northeast","3 units north","2 units east"],a:1,e:"Net movement = 2 − 1 = 1 north and 2 east. Displacement magnitude = √(2² + 1²) = √5 ≈ 2.24 units."},
+ {name:"Mission 4 — Return Path",moves:["R","R","U","L","D"],q:"You move 2 east, 1 north, 1 west, and 1 south. What are the distance and displacement?",c:["5 units distance; 1 unit east displacement","5 units distance; 0 displacement","4 units distance; 1 unit east displacement","5 units distance; 2 units east displacement"],a:0,e:"Distance = 2 + 1 + 1 + 1 = 5 units. The north and south movements cancel, leaving 1 unit east displacement."},
+ {name:"Mission 5 — FINAL TREASURE",moves:["L","L","L","U","U","R","D"],q:"Starting at the origin, you move 3 west, 2 north, 1 east, then 1 south. What are the total distance and displacement magnitude?",c:["7 units distance; √5 ≈ 2.24 units northwest","7 units distance; 5 units northwest","6 units distance; √5 ≈ 2.24 units northwest","7 units distance; 3 units west"],a:0,e:"Distance = 3 + 2 + 1 + 1 = 7 units. Net movement = 2 west and 1 north, so displacement magnitude = √5 ≈ 2.24 units northwest."}
+];
+
+let mi=0,x=4,y=4,startX=4,startY=4,routeIndex=0,score=0,lives=3,treasures=0,answered=false;
+
+function startGame(){document.getElementById("intro").classList.add("hidden");document.getElementById("game").classList.remove("hidden");setup();}
+function setup(){
+ x=4;y=4;startX=4;startY=4;routeIndex=0;answered=false;
+ const m=missions[mi];
+ document.getElementById("missionNo").textContent=mi+1;
+ document.getElementById("mission").textContent=m.name;
+ document.getElementById("instruction").innerHTML="<b>Route:</b> "+m.moves.map(v=>v==="R"?"➡️ East":v==="L"?"⬅️ West":v==="U"?"⬆️ North":"⬇️ South").join(" → ");
+ document.getElementById("feedback").textContent="Follow the route to find the treasure.";
+ document.getElementById("questionArea").classList.add("hidden");
+ document.getElementById("next").classList.add("hidden");
+ draw();
+}
+function draw(){
+ const g=document.getElementById("grid");g.innerHTML="";
+ for(let yy=0;yy<9;yy++){
+  for(let xx=0;xx<9;xx++){
+   const c=document.createElement("div");c.className="cell";
+   if(xx===4&&yy===4){c.classList.add("origin")}
+   if(xx===x&&yy===y){c.innerHTML=(routeIndex>=missions[mi].moves.length?"💎":"🧭")}
+   g.appendChild(c);
+  }
+ }
+ // Draw a subtle cross through the center without labeling coordinates.
+ const cells=g.children;
+ for(let n=0;n<9;n++){
+   cells[4*9+n].insertAdjacentHTML("beforeend",'<span class="axisH"></span>');
+   cells[n*9+4].insertAdjacentHTML("beforeend",'<span class="axisV"></span>');
+ }
+ // Re-add explorer/treasure after axis overlays.
+ const current=cells[y*9+x];
+ current.querySelectorAll(".axisH,.axisV").forEach(e=>e.style.zIndex="1");
+ current.innerHTML += '<span style="position:absolute;z-index:5;font-size:26px">'+(routeIndex>=missions[mi].moves.length?"💎":"🧭")+'</span>';
+ document.getElementById("score").textContent=score;
+ document.getElementById("lives").textContent=lives;
+ document.getElementById("treasures").textContent=treasures;
+}
+function move(dx,dy){
+ if(answered)return;
+ const target=missions[mi].moves[routeIndex];
+ const dir=dx===1?"R":dx===-1?"L":dy===-1?"U":"D";
+ if(dir!==target){
+  lives--;
+  document.getElementById("feedback").textContent="❌ Wrong direction. Follow the route shown above. One life lost.";
+  draw();
+  if(lives<=0)setTimeout(endGame,400);
+  return;
+ }
+ x+=dx;y+=dy;routeIndex++;
+ document.getElementById("feedback").textContent="✅ Correct move! "+routeIndex+" of "+missions[mi].moves.length+" moves completed.";
+ draw();
+ if(routeIndex===missions[mi].moves.length)setTimeout(reachTreasure,350);
+}
+function reachTreasure(){
+ const dx=x-startX,dy=startY-y,mag=Math.sqrt(dx*dx+dy*dy);
+ document.getElementById("feedback").textContent="💎 Treasure found! Total distance so far: "+routeIndex+" units. Now determine the displacement.";
+ document.getElementById("questionArea").classList.remove("hidden");
+ document.getElementById("question").textContent=missions[mi].q;
+ const box=document.getElementById("choices");box.innerHTML="";
+ missions[mi].c.forEach((text,n)=>{const b=document.createElement("button");b.className="choice";b.textContent=String.fromCharCode(65+n)+". "+text;b.onclick=()=>answer(n);box.appendChild(b)});
+ draw();
+}
+function answer(n){
+ if(answered)return;answered=true;
+ document.querySelectorAll(".choice").forEach(b=>b.disabled=true);
+ const m=missions[mi];
+ if(n===m.a){score+=100;treasures++;document.getElementById("feedback").textContent="✅ Correct! +100 points. "+m.e;}
+ else{lives--;document.getElementById("feedback").textContent="❌ Not quite. "+m.e;}
+ document.getElementById("score").textContent=score;document.getElementById("lives").textContent=lives;document.getElementById("treasures").textContent=treasures;
+ if(mi<missions.length-1&&lives>0)document.getElementById("next").classList.remove("hidden");else setTimeout(endGame,900);
+}
+function nextMission(){mi++;setup()}
+function endGame(){
+ document.getElementById("game").classList.add("hidden");document.getElementById("end").classList.remove("hidden");
+ const pct=Math.round(score/500*100);
+ const msg=pct>=80?"🌟 Excellent! You are a Distance & Displacement Treasure Master!":pct>=60?"🧭 Great work! Keep checking both the total path and the change in position.":"🗺️ Keep practicing: distance follows the entire route, while displacement compares the starting and ending positions.";
+ document.getElementById("final").innerHTML="You completed the expedition!<br><br><b>Score: "+score+"/500</b><br><b>Accuracy: "+pct+"%</b><br><b>💎 Treasures: "+treasures+"/5</b><br><b>❤️ Lives remaining: "+lives+"</b><br><br>"+msg;
+}
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowRight"){e.preventDefault();move(1,0)}
+ if(e.key==="ArrowLeft"){e.preventDefault();move(-1,0)}
+ if(e.key==="ArrowUp"){e.preventDefault();move(0,-1)}
+ if(e.key==="ArrowDown"){e.preventDefault();move(0,1)}
+});
+</script>
+</body>
+</html>
